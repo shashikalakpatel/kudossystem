@@ -151,3 +151,471 @@ After completing the task, consider:
 - Remember that your role as Architect is to think strategically, not tactically
 
 This structured process highlights a fundamental shift in the developer's role. The highest-value work is performed during the specification and review phases. By ensuring the blueprint is correct, you guarantee that the subsequent AI-driven implementation will be successful.
+Kudos System Specification
+1. Overview
+
+The Kudos System enables employees to publicly appreciate colleagues within the internal employee portal.
+
+Employees can send appreciation messages to colleagues, and these messages appear in a public dashboard feed visible to the organization.
+
+The system includes moderation controls for administrators to ensure the platform remains respectful and professional.
+
+2. Functional Requirements
+2.1 User Roles
+Employee
+
+Employees can:
+
+Log in to the internal portal
+
+Select colleagues from a list
+
+Send kudos messages
+
+View recent kudos on the dashboard
+
+Administrator
+
+Administrators can:
+
+View all kudos submissions
+
+Hide inappropriate kudos messages
+
+Delete inappropriate or spam messages
+
+3. User Stories
+User Story 1 — User Authentication
+
+As a user,
+I want to log into the internal portal securely
+so that I can access the kudos feature.
+
+Acceptance Criteria:
+
+Users must authenticate before using the system
+
+Unauthorized users cannot access the API
+
+Sessions or tokens must be used for authentication
+
+User Story 2 — Select Colleague
+
+As a user,
+I want to select another employee from a list
+so that I can send them a kudos message.
+
+Acceptance Criteria:
+
+The user can search or select from a dropdown list
+
+Users cannot select themselves
+
+The list must contain all active employees
+
+User Story 3 — Write Kudos Message
+
+As a user,
+I want to write a short appreciation message
+so that I can recognize my colleague's contribution.
+
+Acceptance Criteria:
+
+Maximum length: 500 characters
+
+Message cannot be empty
+
+Input must be sanitized to prevent XSS attacks
+
+User Story 4 — Submit Kudos
+
+As a user,
+I want to submit the kudos message
+so that it is stored and displayed in the public feed.
+
+Acceptance Criteria:
+
+Kudos are stored in the database
+
+Submission timestamp is recorded
+
+Successful submission returns confirmation
+
+User Story 5 — View Public Kudos Feed
+
+As a user,
+I want to see a list of recent kudos on the dashboard
+so that I can view appreciation across the team.
+
+Acceptance Criteria:
+
+Feed displays:
+
+sender name
+
+receiver name
+
+message
+
+timestamp
+
+Feed sorted by newest first
+
+Feed only displays visible kudos
+
+User Story 6 — Content Moderation
+
+As an administrator,
+I want to hide or delete inappropriate kudos messages
+so that the system remains professional.
+
+Acceptance Criteria:
+
+Admin can view all kudos
+
+Admin can hide a message
+
+Hidden messages are removed from the public feed
+
+Admin can delete a message permanently
+
+User Story 7 — Spam Prevention
+
+As the system,
+I want to prevent spam or misuse
+so that users cannot abuse the feature.
+
+Acceptance Criteria:
+
+A user cannot send more than 10 kudos per day
+
+Duplicate submissions within 30 seconds are rejected
+
+Messages are validated before storage
+
+4. Technical Design
+4.1 System Architecture
+
+Typical web architecture:
+
+Frontend (React / Web UI)
+
+↓
+
+Backend API (Node.js / Express)
+
+↓
+
+Database (PostgreSQL / MySQL)
+
+5. Database Schema
+5.1 Users Table
+users
+Field	Type	Description
+id	UUID / INT	Primary key
+name	VARCHAR	User name
+email	VARCHAR	User email
+role	ENUM	user / admin
+created_at	TIMESTAMP	Account creation
+5.2 Kudos Table
+kudos
+Field	Type	Description
+id	UUID / INT	Primary key
+sender_id	FK	User giving kudos
+receiver_id	FK	User receiving kudos
+message	VARCHAR(500)	Appreciation message
+created_at	TIMESTAMP	Submission time
+is_visible	BOOLEAN DEFAULT TRUE	Controls public visibility
+moderated_by	FK	Admin who moderated
+moderated_at	TIMESTAMP	Time of moderation
+reason_for_moderation	TEXT	Optional explanation
+5.3 Relationships
+sender_id   → users.id
+receiver_id → users.id
+moderated_by → users.id
+6. API Endpoints
+6.1 Get Users
+
+GET /api/users
+
+Returns list of employees.
+
+Response:
+
+[
+  {
+    "id": 101,
+    "name": "Rahul"
+  }
+]
+6.2 Create Kudos
+
+POST /api/kudos
+
+Request:
+
+{
+  "receiver_id": 102,
+  "message": "Great job fixing the CAN bus bug!"
+}
+
+Response:
+
+{
+  "status": "success",
+  "kudos_id": 45
+}
+6.3 Get Recent Kudos
+
+GET /api/kudos/recent
+
+Response:
+
+[
+  {
+    "sender": "Priya",
+    "receiver": "Rahul",
+    "message": "Amazing debugging work!",
+    "created_at": "2026-03-15"
+  }
+]
+
+Query logic:
+
+SELECT *
+FROM kudos
+WHERE is_visible = TRUE
+ORDER BY created_at DESC
+LIMIT 20;
+6.4 Hide Kudos (Admin)
+
+PATCH /api/kudos/{id}/hide
+
+Action:
+
+UPDATE kudos
+SET is_visible = FALSE
+6.5 Delete Kudos (Admin)
+
+DELETE /api/kudos/{id}
+
+Removes record permanently.
+
+7. Frontend Components
+7.1 Component Structure
+Dashboard
+ ├── KudosFeed
+ ├── GiveKudosButton
+ └── KudosModalForm
+7.2 Kudos Form
+
+Fields:
+
+Select colleague
+
+Message textarea
+
+Submit button
+
+Validation:
+
+Required fields
+
+Max message length
+
+Prevent self-kudos
+
+7.3 Kudos Feed
+
+Displays:
+
+sender name
+
+receiver name
+
+message
+
+timestamp
+
+Supports:
+
+pagination
+
+lazy loading
+
+8. Security Considerations
+
+Authentication:
+
+JWT or session-based authentication
+
+Authorization:
+
+Only admins can moderate kudos
+
+Input Security:
+
+Sanitize all messages
+
+Prevent SQL injection
+
+Prevent XSS
+
+Rate Limiting:
+
+Max kudos per user per day
+
+9. Performance Considerations
+
+To ensure scalability:
+
+Database indexes:
+
+INDEX kudos_created_at
+INDEX kudos_is_visible
+
+Feed optimization:
+
+Pagination
+
+Cache recent feed
+
+10. Error Handling
+
+The system must return structured error responses.
+
+Example:
+
+{
+  "error": "Message exceeds maximum length"
+}
+
+Error cases:
+
+Invalid receiver
+
+Self-kudos
+
+Message too long
+
+Rate limit exceeded
+
+11. Testing Strategy
+Unit Tests
+
+Test:
+
+API endpoints
+
+validation logic
+
+moderation logic
+
+Integration Tests
+
+Test:
+
+end-to-end kudos submission
+
+feed updates
+
+admin moderation actions
+
+UI Tests
+
+Test:
+
+form validation
+
+feed rendering
+
+admin moderation panel
+
+12. Implementation Plan
+Phase 1 — Project Setup
+
+Tasks:
+
+Initialize repository
+
+Setup backend server
+
+Setup database
+
+Configure authentication
+
+Phase 2 — Database
+
+Tasks:
+
+Create users table
+
+Create kudos table
+
+Add indexes
+
+Add migrations
+
+Phase 3 — Backend APIs
+
+Tasks:
+
+Implement user list endpoint
+
+Implement create kudos endpoint
+
+Implement feed endpoint
+
+Implement moderation endpoints
+
+Phase 4 — Frontend
+
+Tasks:
+
+Create dashboard feed component
+
+Create kudos submission modal
+
+Implement API integration
+
+Add validation
+
+Phase 5 — Moderation
+
+Tasks:
+
+Admin dashboard
+
+Hide/delete controls
+
+Moderation audit fields
+
+Phase 6 — Testing
+
+Tasks:
+
+Unit tests
+
+API tests
+
+UI testing
+
+13. Deployment Considerations
+
+Deployment steps:
+
+Setup CI/CD pipeline
+
+Database migration scripts
+
+Environment variables
+
+Monitoring and logging
+
+Recommended stack:
+
+Docker containers
+
+Cloud hosting (AWS / Azure)
+
+Reverse proxy (NGINX)
